@@ -6,6 +6,10 @@ const clearInputBtn = document.getElementById("clearInputBtn");
 const analyzeBtn = document.getElementById("analyzeBtn");
 const suggestDropdown = document.getElementById("suggestDropdown");
 const quickChips = document.querySelectorAll(".chip");
+const disambigOverlay = document.getElementById("disambigOverlay");
+const disambigList = document.getElementById("disambigList");
+const disambigClose = document.getElementById("disambigClose");
+const disambigSub = document.getElementById("disambigSub");
 
 const cassetteBody = document.getElementById("cassetteBody");
 const baseArtwork = document.getElementById("baseArtwork");
@@ -429,6 +433,100 @@ function inferElementsFromGenre(genreUpper) {
   return ["ピアノ主軸", "4つ打ち", "切ないメロディ", "疾走感"];
 }
 
+function buildItunesCandidates(results, queryTitle = "") {
+  if (!Array.isArray(results)) return [];
+  const excludePattern =
+    /(\bcover\b|カバー|歌ってみた|karaoke|カラオケ|off\s*vocal|instrumental|インスト|オルゴール|music\s*box|tribute|トリビュート|ピアノ|piano|acoustic|アコースティック|jazz|ジャズ|bossa|ボサノバ|lo-fi|lofi|\bbgm\b|吹奏楽|合唱|オムニバス|カバーズ)/i;
+  const normalizedQuery = normalizeText(queryTitle).trim();
+  const seen = new Set();
+  const out = [];
+  for (const item of results) {
+    const title = item.trackName || "";
+    const artist = item.artistName || "";
+    if (!title) continue;
+    const key = `${normalizeText(title)}|${normalizeText(artist)}`.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const text = `${title} ${item.collectionName || ""} ${artist}`;
+    const isAlt = excludePattern.test(text);
+    const exact = normalizedQuery && normalizeText(title) === normalizedQuery;
+    out.push({ item, title, artist, isAlt, exact, year: item.releaseDate ? item.releaseDate.slice(0, 4) : "" });
+  }
+  out.sort((a, b) => {
+    if (a.isAlt !== b.isAlt) return a.isAlt ? 1 : -1;
+    if (a.exact !== b.exact) return a.exact ? -1 : 1;
+    return (a.year || "9999").localeCompare(b.year || "9999");
+  });
+  return out.slice(0, 12);
+}
+
+function openDisambiguation(candidates, rawTitle) {
+  if (!disambigOverlay || !disambigList) return;
+  disambigSub.textContent = `「${rawTitle}」の候補が複数あります。アーティスト・年を確認して選択してください。`;
+  disambigList.innerHTML = candidates
+    .map((c, idx) => {
+      const art = c.item.artworkUrl100 ? c.item.artworkUrl100.replace("100x100bb", "120x120bb") : "";
+      const artHtml = art
+        ? `<img class="disambig-art" src="${escapeHtml(art)}" alt="" loading="lazy" />`
+        : `<span class="disambig-art disambig-art--placeholder">TAPE</span>`;
+      const meta = [c.artist || "不明アーティスト", c.year, c.item.primaryGenreName].filter(Boolean).join(" · ");
+      const badge = c.isAlt ? "別バージョン" : c.exact ? "タイトル一致" : "候補";
+      return `
+        <li>
+          <button type="button" class="disambig-item" data-cand-idx="${idx}">
+            ${artHtml}
+            <span class="disambig-body">
+              <span class="disambig-song-title">${escapeHtml(c.title)}</span>
+              <span class="disambig-song-meta">${escapeHtml(meta)}</span>
+            </span>
+            <span class="disambig-badge">${escapeHtml(badge)}</span>
+          </button>
+        </li>`;
+    })
+    .join("");
+  disambigOverlay.hidden = false;
+  disambigOverlay._candidates = candidates;
+  disambigOverlay._rawTitle = rawTitle;
+}
+
+function closeDisambiguation() {
+  if (!disambigOverlay) return;
+  disambigOverlay.hidden = true;
+  disambigOverlay._candidates = null;
+}
+
+async function buildSongFromItunesHit(hit, resolvedTitleFallback, mbInfoOverride) {
+  const resolvedTitle = hit?.trackName || resolvedTitleFallback;
+  const resolvedArtist = hit?.artistName || "";
+  const genreRaw = (hit?.primaryGenreName || "J-POP").toUpperCase();
+  const mbInfo = mbInfoOverride || await fetchMusicBrainzInfo(resolvedTitle, resolvedArtist);
+  const related = await fetchItunesRelatedTracks(resolvedArtist, genreRaw, resolvedTitle);
+  const elements = mapTagsToElements(mbInfo?.tags || [], genreRaw);
+  const sourceParts = [];
+  if (hit) sourceParts.push("iTunes API");
+  if (mbInfo?.status === "ok") sourceParts.push("MusicBrainz API");
+  else if (mbInfo?.status === "rate_limited") sourceParts.push("MusicBrainz 制限中");
+  else sourceParts.push("MusicBrainz 未登録");
+  const song = {
+    id: `custom-${hit?.trackId || `${normalizeText(resolvedTitle)}-${normalizeText(resolvedArtist)}`}`,
+    title: resolvedTitle,
+    artist: resolvedArtist || "Unknown Artist",
+    lyricist: mbInfo?.lyricist || (resolvedArtist ? `${resolvedArtist} (推測)` : "情報なし"),
+    composer: mbInfo?.composer || (resolvedArtist ? `${resolvedArtist} (推測)` : "情報なし"),
+    year: hit?.releaseDate ? Number(hit.releaseDate.slice(0, 4)) : 2024,
+    bpm: 120,
+    genre: genreRaw.includes("ROCK") ? "J-ROCK" : genreRaw.includes("ANIME") ? "ANISONG" : genreRaw.includes("ELECTRONIC") ? "ELECTRO" : genreRaw.includes("HIP") ? "HIP-HOP" : "J-POP",
+    mood: mbInfo?.status === "ok" ? "MusicBrainz 解析" : "サウンド類似解析",
+    elements,
+    neonA: "#00D9FF",
+    neonB: "#FF2E93",
+    artworkUrl: hit?.artworkUrl100 ? hit.artworkUrl100.replace("100x100bb", "300x300bb") : "",
+    previewUrl: hit?.previewUrl || "",
+    sourceLabel: sourceParts.join(" + "),
+  };
+  return { song, related };
+}
+
 /**
  * Resolve any song title: exact local DB match first, otherwise iTunes + MusicBrainz API
  */
@@ -436,117 +534,135 @@ async function analyzeCustomTitle(rawTitle) {
   const normalized = normalizeText(rawTitle).trim();
   if (!normalized) return;
 
-  const exact = SONG_DB.find((s) => normalizeText(s.title) === normalized);
-  if (exact) {
+  const exactMatches = SONG_DB.filter((s) => normalizeText(s.title) === normalized);
+  if (exactMatches.length === 1) {
     state.externalRecommendations = [];
-    setBaseSong(exact);
+    setBaseSong(exactMatches[0]);
+    return;
+  }
+  if (exactMatches.length > 1) {
+    const localCands = exactMatches.map((s) => ({
+      item: { trackName: s.title, artistName: s.artist, releaseDate: String(s.year || ""), primaryGenreName: s.genre, artworkUrl100: s.artworkUrl || "" },
+      title: s.title, artist: s.artist, isAlt: false, exact: true, year: String(s.year || ""), localId: s.id,
+    }));
+    openDisambiguation(localCands, rawTitle);
+    statusText.textContent = "READY";
+    if (baseSourceEl) baseSourceEl.textContent = "候補を選択してください";
+    return;
+  }
+
+  // local partial matches (title/artist) — disambiguate if multiple
+  const localMatches = SONG_DB.filter(
+    (s) => normalizeText(s.title).includes(normalized) || normalizeText(s.artist).includes(normalized)
+  );
+  if (localMatches.length > 1) {
+    const localCands = localMatches.slice(0, 12).map((s) => ({
+      item: { trackName: s.title, artistName: s.artist, releaseDate: String(s.year || ""), primaryGenreName: s.genre, artworkUrl100: s.artworkUrl || "" },
+      title: s.title, artist: s.artist, isAlt: false, exact: normalizeText(s.title) === normalized,
+      year: String(s.year || ""), localId: s.id,
+    }));
+    openDisambiguation(localCands, rawTitle);
+    return;
+  }
+  if (localMatches.length === 1) {
+    state.externalRecommendations = [];
+    setBaseSong(localMatches[0]);
     return;
   }
 
   statusText.textContent = "ANALYZING";
-  if (baseSourceEl) {
-    baseSourceEl.textContent = "API 照会中...";
-  }
+  if (baseSourceEl) baseSourceEl.textContent = "API 照会中...";
 
   try {
-    let hit = null;
+    let data = null;
     let itunesError = "";
     try {
       const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(rawTitle)}&country=jp&lang=ja_jp&media=music&entity=song&limit=25`;
-      const data = await fetchItunesJsonp(itunesUrl);
-      hit = pickOriginalItunesTrack(data.results, rawTitle);
+      data = await fetchItunesJsonp(itunesUrl);
     } catch (err) {
       itunesError = err.message || "iTunes 取得失敗";
     }
 
-    const resolvedTitle = hit?.trackName || rawTitle;
-    const resolvedArtist = hit?.artistName || "";
-    const genreRaw = (hit?.primaryGenreName || "J-POP").toUpperCase();
-
-    // Check if resolved title matches our curated DB
-    const resolvedMatch = SONG_DB.find((s) => normalizeText(s.title) === normalizeText(resolvedTitle));
-    if (resolvedMatch) {
-      state.externalRecommendations = [];
-      setBaseSong(resolvedMatch);
+    const candidates = buildItunesCandidates(data?.results || [], rawTitle);
+    if (candidates.length > 1) {
+      // disambiguate when same title appears with different artists or multiple plausible hits
+      openDisambiguation(candidates, rawTitle);
+      statusText.textContent = "READY";
+      if (baseSourceEl) baseSourceEl.textContent = "候補を選択してください";
       return;
     }
 
-    // Query free MusicBrainz API & iTunes related tracks in parallel
+    const hit = candidates[0]?.item || pickOriginalItunesTrack(data?.results, rawTitle);
+    const resolvedTitle = hit?.trackName || rawTitle;
+    const resolvedArtist = hit?.artistName || "";
+
+    // Check if resolved title matches our curated DB uniquely
+    const resolvedMatches = SONG_DB.filter((s) => normalizeText(s.title) === normalizeText(resolvedTitle));
+    if (resolvedMatches.length === 1) {
+      state.externalRecommendations = [];
+      setBaseSong(resolvedMatches[0]);
+      return;
+    }
+    if (resolvedMatches.length > 1) {
+      const localCands = resolvedMatches.map((s) => ({
+        item: { trackName: s.title, artistName: s.artist, releaseDate: String(s.year || ""), primaryGenreName: s.genre, artworkUrl100: s.artworkUrl || "" },
+        title: s.title, artist: s.artist, isAlt: false, exact: true, year: String(s.year || ""), localId: s.id,
+      }));
+      openDisambiguation(localCands, resolvedTitle);
+      statusText.textContent = "READY";
+      return;
+    }
+
     const [mbInfo, related] = await Promise.all([
       fetchMusicBrainzInfo(resolvedTitle, resolvedArtist),
-      fetchItunesRelatedTracks(resolvedArtist, genreRaw, resolvedTitle),
+      fetchItunesRelatedTracks(resolvedArtist, (hit?.primaryGenreName || "J-POP").toUpperCase(), resolvedTitle),
     ]);
 
     if (!hit && mbInfo?.status !== "ok") {
-      // Fallback to local partial match if both external APIs returned nothing
-      const partial = SONG_DB.find(
-        (s) => normalizeText(s.title).includes(normalized) || normalizeText(s.artist).includes(normalized)
-      );
-      if (partial) {
-        state.externalRecommendations = [];
-        setBaseSong({ ...partial, sourceLabel: "LOCAL CATALOG (部分一致)" });
-        return;
-      }
       statusText.textContent = "NOT FOUND";
-      if (baseSourceEl) {
-        baseSourceEl.textContent = itunesError ? `通信不可 (${itunesError})` : "該当曲が見つかりませんでした";
-      }
+      if (baseSourceEl) baseSourceEl.textContent = itunesError ? `通信不可 (${itunesError})` : "該当曲が見つかりませんでした";
       return;
     }
 
-    const elements = mapTagsToElements(mbInfo?.tags || [], genreRaw);
-    const sourceParts = [];
-    if (hit) sourceParts.push("iTunes API");
-    if (mbInfo?.status === "ok") {
-      sourceParts.push("MusicBrainz API");
-    } else if (mbInfo?.status === "rate_limited") {
-      sourceParts.push("MusicBrainz 制限中");
-    } else {
-      sourceParts.push("MusicBrainz 未登録");
-    }
-
-    const customSong = {
-      id: `custom-${hit?.trackId || Date.now()}`,
-      title: resolvedTitle,
-      artist: resolvedArtist || "Unknown Artist",
-      lyricist: mbInfo?.lyricist || (resolvedArtist ? `${resolvedArtist} (推測)` : "情報なし"),
-      composer: mbInfo?.composer || (resolvedArtist ? `${resolvedArtist} (推測)` : "情報なし"),
-      year: hit?.releaseDate ? Number(hit.releaseDate.slice(0, 4)) : 2024,
-      bpm: 120,
-      genre: genreRaw.includes("ROCK")
-        ? "J-ROCK"
-        : genreRaw.includes("ANIME")
-        ? "ANISONG"
-        : genreRaw.includes("ELECTRONIC")
-        ? "ELECTRO"
-        : genreRaw.includes("HIP")
-        ? "HIP-HOP"
-        : "J-POP",
-      mood: mbInfo?.status === "ok" ? "MusicBrainz 解析" : "サウンド類似解析",
-      elements,
-      neonA: "#00D9FF",
-      neonB: "#FF2E93",
-      artworkUrl: hit?.artworkUrl100 ? hit.artworkUrl100.replace("100x100bb", "300x300bb") : "",
-      previewUrl: hit?.previewUrl || "",
-      sourceLabel: sourceParts.join(" + "),
-    };
+    const { song } = await (async () => {
+      // reuse fetched info by constructing directly
+      const genreRaw = (hit?.primaryGenreName || "J-POP").toUpperCase();
+      const elements = mapTagsToElements(mbInfo?.tags || [], genreRaw);
+      const sourceParts = [];
+      if (hit) sourceParts.push("iTunes API");
+      if (mbInfo?.status === "ok") sourceParts.push("MusicBrainz API");
+      else if (mbInfo?.status === "rate_limited") sourceParts.push("MusicBrainz 制限中");
+      else sourceParts.push("MusicBrainz 未登録");
+      return { song: {
+        id: `custom-${hit?.trackId || Date.now()}`,
+        title: resolvedTitle,
+        artist: resolvedArtist || "Unknown Artist",
+        lyricist: mbInfo?.lyricist || (resolvedArtist ? `${resolvedArtist} (推測)` : "情報なし"),
+        composer: mbInfo?.composer || (resolvedArtist ? `${resolvedArtist} (推測)` : "情報なし"),
+        year: hit?.releaseDate ? Number(hit.releaseDate.slice(0, 4)) : 2024,
+        bpm: 120,
+        genre: genreRaw.includes("ROCK") ? "J-ROCK" : genreRaw.includes("ANIME") ? "ANISONG" : genreRaw.includes("ELECTRONIC") ? "ELECTRO" : genreRaw.includes("HIP") ? "HIP-HOP" : "J-POP",
+        mood: mbInfo?.status === "ok" ? "MusicBrainz 解析" : "サウンド類似解析",
+        elements,
+        neonA: "#00D9FF",
+        neonB: "#FF2E93",
+        artworkUrl: hit?.artworkUrl100 ? hit.artworkUrl100.replace("100x100bb", "300x300bb") : "",
+        previewUrl: hit?.previewUrl || "",
+        sourceLabel: sourceParts.join(" + "),
+      }};
+    })();
 
     state.externalRecommendations = related;
-    setBaseSong(customSong, true);
+    setBaseSong(song, true);
   } catch (err) {
-    // Fallback to local partial match on network/CORS error
-    const partial = SONG_DB.find(
-      (s) => normalizeText(s.title).includes(normalized) || normalizeText(s.artist).includes(normalized)
-    );
+    const partial = SONG_DB.find((s) => normalizeText(s.title).includes(normalized) || normalizeText(s.artist).includes(normalized));
     if (partial) {
       state.externalRecommendations = [];
       setBaseSong({ ...partial, sourceLabel: `LOCAL (API通信不可: ${err.message})` });
       return;
     }
     statusText.textContent = "API ERROR";
-    if (baseSourceEl) {
-      baseSourceEl.textContent = `通信エラー (${err.message || "CORS/オフライン"})`;
-    }
+    if (baseSourceEl) baseSourceEl.textContent = `通信エラー (${err.message || "CORS/オフライン"})`;
   }
 }
 
@@ -779,6 +895,16 @@ suggestDropdown.addEventListener("click", (e) => {
     songInput.value = found.title;
     clearInputBtn.hidden = false;
     suggestDropdown.hidden = true;
+    // If multiple local songs share the same title, disambiguate
+    const sameTitle = SONG_DB.filter((s) => normalizeText(s.title) === normalizeText(found.title));
+    if (sameTitle.length > 1) {
+      const localCands = sameTitle.map((s) => ({
+        item: { trackName: s.title, artistName: s.artist, releaseDate: String(s.year || ""), primaryGenreName: s.genre, artworkUrl100: s.artworkUrl || "" },
+        title: s.title, artist: s.artist, isAlt: false, exact: true, year: String(s.year || ""), localId: s.id,
+      }));
+      openDisambiguation(localCands, found.title);
+      return;
+    }
     setBaseSong(found);
   }
 });
@@ -787,7 +913,56 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest(".search-container")) {
     suggestDropdown.hidden = true;
   }
+  if (disambigOverlay && !disambigOverlay.hidden && e.target === disambigOverlay) {
+    closeDisambiguation();
+  }
 });
+
+if (disambigClose) disambigClose.addEventListener("click", closeDisambiguation);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeDisambiguation();
+});
+
+if (disambigList) {
+  disambigList.addEventListener("click", async (e) => {
+    const btn = e.target.closest(".disambig-item");
+    if (!btn || !disambigOverlay?._candidates) return;
+    const cand = disambigOverlay._candidates[Number(btn.dataset.candIdx)];
+    if (!cand) return;
+    closeDisambiguation();
+    // local catalog selection
+    if (cand.localId) {
+      const found = SONG_DB.find((s) => s.id === cand.localId);
+      if (found) {
+        songInput.value = found.title;
+        clearInputBtn.hidden = false;
+        state.externalRecommendations = [];
+        setBaseSong(found);
+      }
+      return;
+    }
+    // iTunes selection: use selected hit's trackId as stable identity
+    songInput.value = cand.title;
+    clearInputBtn.hidden = false;
+    statusText.textContent = "ANALYZING";
+    if (baseSourceEl) baseSourceEl.textContent = "選択した曲を解析中...";
+    try {
+      const { song, related } = await buildSongFromItunesHit(cand.item, cand.title);
+      // if it maps to local curated song, prefer curated
+      const local = SONG_DB.find((s) => normalizeText(s.title) === normalizeText(song.title) && normalizeText(s.artist) === normalizeText(song.artist));
+      if (local) {
+        state.externalRecommendations = [];
+        setBaseSong(local);
+        return;
+      }
+      state.externalRecommendations = related;
+      setBaseSong(song, true);
+    } catch (err) {
+      statusText.textContent = "API ERROR";
+      if (baseSourceEl) baseSourceEl.textContent = `通信エラー (${err.message || "不明"})`;
+    }
+  });
+}
 
 quickChips.forEach((chip) => {
   chip.addEventListener("click", () => {

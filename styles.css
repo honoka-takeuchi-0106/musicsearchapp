@@ -1028,3 +1028,150 @@ body {
     gap: 8px;
   }
 }
+
+/* ===== Disambiguation modal ===== */
+.disambig-overlay[hidden] { display: none !important; }
+.disambig-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 26, 36, 0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.disambig-modal {
+  width: min(720px, 100%);
+  max-height: min(78vh, 760px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(26, 35, 50, 0.1);
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(20, 30, 50, 0.18), 0 0 0 1px rgba(0, 217, 255, 0.08);
+}
+.disambig-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid rgba(26, 35, 50, 0.08);
+}
+.disambig-kicker {
+  margin: 0 0 4px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: #5c6b80;
+}
+.disambig-title {
+  margin: 0;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 20px;
+  font-weight: 500;
+  color: #1a2332;
+}
+.disambig-sub {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #66758a;
+}
+.disambig-close {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(26, 35, 50, 0.12);
+  border-radius: 8px;
+  background: #fff;
+  color: #5c6b80;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.disambig-close:hover { color: #1a2332; border-color: rgba(0,217,255,0.5); }
+.disambig-close svg { width: 16px; height: 16px; }
+.disambig-list {
+  list-style: none;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.disambig-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(26, 35, 50, 0.08);
+  border-radius: 12px;
+  background: #fbfcfe;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+  text-align: left;
+  width: 100%;
+}
+.disambig-item:hover {
+  border-color: rgba(0, 217, 255, 0.55);
+  box-shadow: 0 4px 16px rgba(0, 217, 255, 0.1);
+  transform: translateY(-1px);
+}
+.disambig-art {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: linear-gradient(135deg, #e8f7fb, #fde8f2);
+  border: 1px solid rgba(26, 35, 50, 0.08);
+  flex: 0 0 auto;
+}
+.disambig-art--placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  color: #7a8899;
+}
+.disambig-body { min-width: 0; flex: 1; }
+.disambig-song-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a2332;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.disambig-song-meta {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #5c6b80;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.disambig-badge {
+  flex: 0 0 auto;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: #167a8f;
+  background: rgba(0, 217, 255, 0.1);
+  border: 1px solid rgba(0, 217, 255, 0.25);
+}
+.disambig-empty {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: #66758a;
+}

@@ -202,6 +202,22 @@
     </main>
   </div>
 
+  <div class="disambig-overlay" id="disambigOverlay" hidden>
+    <div class="disambig-modal" role="dialog" aria-modal="true" aria-labelledby="disambigTitle">
+      <div class="disambig-head">
+        <div>
+          <p class="disambig-kicker">SELECT TRACK</p>
+          <h2 class="disambig-title" id="disambigTitle">同名・類似タイトルの候補</h2>
+          <p class="disambig-sub" id="disambigSub">アーティスト名・年を確認して選んでください。</p>
+        </div>
+        <button type="button" class="disambig-close" id="disambigClose" aria-label="閉じる">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 6L18 18M18 6L6 18" stroke-linecap="round"></path></svg>
+        </button>
+      </div>
+      <ul class="disambig-list" id="disambigList" role="listbox"></ul>
+    </div>
+  </div>
+
   <script src="songs.js"></script>
   <script src="app.js"></script>
 </body>
