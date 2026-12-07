@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TAPE // DNA — 曲の要素・作詞作曲からおすすめを提案</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Crisp white studio lighting -->
+  <div class="ambient-light ambient-light--cyan" aria-hidden="true"></div>
+  <div class="ambient-light ambient-light--magenta" aria-hidden="true"></div>
+  <div class="ambient-grid" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Minimal Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">TAPE // DNA</span>
+        <span class="brand-tag">MUSIC RECOMMENDER</span>
+      </div>
+      <div class="status-pill" id="statusPill">
+        <span class="status-indicator" aria-hidden="true"></span>
+        <span id="statusText">READY</span>
+      </div>
+    </header>
+
+    <!-- Song Title Input & Suggestions -->
+    <section class="search-section" aria-label="好きな曲のタイトル入力">
+      <div class="search-container">
+        <div class="search-box-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20L16.2 16.2" stroke-linecap="round"></path>
+          </svg>
+          <input
+            type="search"
+            id="songInput"
+            class="search-input"
+            placeholder="好きな曲のタイトルを入力（例: 夜に駆ける、怪獣の花唄、きらり、Lemon）..."
+            autocomplete="off"
+            aria-label="好きな曲のタイトル"
+          />
+          <button type="button" id="clearInputBtn" class="clear-btn" aria-label="入力をクリア" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M6 6L18 18M18 6L6 18" stroke-linecap="round"></path>
+            </svg>
+          </button>
+          <button type="button" id="analyzeBtn" class="analyze-btn">解析する</button>
+        </div>
+
+        <!-- Autocomplete dropdown -->
+        <ul class="suggest-dropdown" id="suggestDropdown" role="listbox" hidden></ul>
+      </div>
+
+      <!-- Quick Sample Titles -->
+      <div class="quick-row">
+        <span class="quick-label">試してみる:</span>
+        <div class="filter-row" role="list">
+          <button type="button" class="chip is-active" data-title="夜に駆ける">夜に駆ける</button>
+          <button type="button" class="chip" data-title="怪獣の花唄">怪獣の花唄</button>
+          <button type="button" class="chip" data-title="きらり">きらり</button>
+          <button type="button" class="chip" data-title="ライラック">ライラック</button>
+          <button type="button" class="chip" data-title="Lemon">Lemon</button>
+          <button type="button" class="chip" data-title="真夜中のドア〜stay with me">真夜中のドア</button>
+          <button type="button" class="chip" data-title="Subtitle">Subtitle</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <main class="workspace">
+      <!-- Left: Base Song Clear Cassette & DNA Analysis -->
+      <section class="deck-panel" aria-label="選択中の曲の解析">
+        <div class="section-label-row">
+          <span class="section-kicker">BASE TAPE // 解析対象の曲</span>
+        </div>
+
+        <div class="cassette-stage">
+          <div class="cassette" id="cassetteBody" data-playing="false">
+            <div class="cassette-reflection" aria-hidden="true"></div>
+            <div class="cassette-edge-glow" aria-hidden="true"></div>
+
+            <span class="screw screw--tl" aria-hidden="true"></span>
+            <span class="screw screw--tr" aria-hidden="true"></span>
+            <span class="screw screw--bl" aria-hidden="true"></span>
+            <span class="screw screw--br" aria-hidden="true"></span>
+
+            <div class="cassette-header">
+              <div class="cassette-side-badge">DNA SIDE A</div>
+              <div class="cassette-meta-mono" id="baseBpm">130 BPM // 2019</div>
+            </div>
+
+            <div class="cassette-label">
+              <div class="label-accent-bar"></div>
+              <img class="label-artwork" id="baseArtwork" src="" alt="" hidden />
+              <div class="label-content">
+                <p class="track-artist" id="baseArtist">YOASOBI</p>
+                <h1 class="track-title" id="baseTitle">夜に駆ける</h1>
+              </div>
+              <button type="button" id="playBaseBtn" class="mini-play-btn" title="試聴再生 / 停止" aria-label="試聴再生または停止">
+                <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M8 5.5L19 12L8 18.5V5.5Z"></path>
+                </svg>
+                <svg id="pauseIcon" viewBox="0 0 24 24" fill="currentColor" hidden>
+                  <rect x="6.5" y="5.5" width="3.5" height="13" rx="1.2"></rect>
+                  <rect x="14" y="5.5" width="3.5" height="13" rx="1.2"></rect>
+                </svg>
+              </button>
+            </div>
+
+            <!-- Clear Tape Window -->
+            <div class="tape-window">
+              <div class="tape-window-glass" aria-hidden="true"></div>
+              <div class="reel reel--left">
+                <div class="reel-spokes"></div>
+                <div class="reel-hub"></div>
+              </div>
+              <div class="tape-bridge">
+                <div class="tape-scale" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <div class="tape-ribbon">
+                  <div class="tape-ribbon-fill" id="tapeRibbonFill"></div>
+                </div>
+              </div>
+              <div class="reel reel--right">
+                <div class="reel-spokes"></div>
+                <div class="reel-hub"></div>
+              </div>
+            </div>
+
+            <div class="cassette-foot" aria-hidden="true">
+              <span class="pin-hole"></span>
+              <span class="guide-slot"></span>
+              <span class="guide-slot guide-slot--wide"></span>
+              <span class="guide-slot"></span>
+              <span class="pin-hole"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Credits & Musical DNA Card -->
+        <div class="dna-card">
+          <div class="dna-source-row">
+            <span class="credit-label">解析ソース / DATA SOURCE</span>
+            <span class="source-badge" id="baseSource">LOCAL CATALOG</span>
+          </div>
+          <div class="dna-credits">
+            <div class="credit-item">
+              <span class="credit-label">作詞 / LYRICIST</span>
+              <span class="credit-value" id="baseLyricist">Ayase</span>
+            </div>
+            <div class="credit-item">
+              <span class="credit-label">作曲 / COMPOSER</span>
+              <span class="credit-value" id="baseComposer">Ayase</span>
+            </div>
+            <div class="credit-item">
+              <span class="credit-label">ムード / MOOD</span>
+              <span class="credit-value" id="baseMood">切ない・疾走感</span>
+            </div>
+          </div>
+
+          <div class="dna-tags-wrap">
+            <span class="credit-label">曲の要素 / MUSICAL ELEMENTS</span>
+            <div class="dna-tags" id="baseElements"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Recommended Songs with Match Reasons -->
+      <section class="results-panel" aria-label="おすすめ楽曲の提案">
+        <div class="results-header">
+          <div>
+            <h2 class="results-heading">RECOMMENDED TAPES</h2>
+            <p class="results-sub" id="recommendSummary">要素・作詞・作曲の共通点から提案</p>
+          </div>
+          <span class="results-count" id="resultsCount">0 SONGS</span>
+        </div>
+
+        <!-- Recommendation Axis Tabs -->
+        <div class="axis-tabs" role="tablist" aria-label="おすすめ基準の切り替え">
+          <button type="button" class="axis-btn is-active" data-axis="all" role="tab" aria-selected="true">総合マッチ</button>
+          <button type="button" class="axis-btn" data-axis="creator" role="tab" aria-selected="false">作詞・作曲つながり</button>
+          <button type="button" class="axis-btn" data-axis="element" role="tab" aria-selected="false">曲の要素・サウンド</button>
+        </div>
+
+        <ul class="track-list" id="recommendList" role="list"></ul>
+
+        <div class="empty-state" id="emptyState" hidden>
+          <p class="empty-title">条件に合うおすすめが見つかりませんでした</p>
+          <p class="empty-sub">「総合マッチ」タブに切り替えるか、別の曲名をお試しください。</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="songs.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
